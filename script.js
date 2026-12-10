@@ -107,15 +107,23 @@ async function fetchJson(url, signal) {
 }
 
 // City name -> coordinates
-async function findCity(name, signal) {
-  const params = new URLSearchParams({ name, count: 1, language: "en", format: "json" });
+// When a country code is given (city picked in the suggestions), the city
+// of that country is chosen, e.g. Paris in France and not Paris in Texas.
+async function findCity(name, signal, countryCode) {
+  const params = new URLSearchParams({
+    name,
+    count: countryCode ? 10 : 1,
+    language: "en",
+    format: "json",
+  });
   const data = await fetchJson(`${GEOCODING_URL}?${params}`, signal);
 
   if (!data.results || data.results.length === 0) {
     throw new Error(`No city found for "${name}". Check the spelling and try again.`);
   }
 
-  const { name: cityName, country, admin1, latitude, longitude } = data.results[0];
+  const match = data.results.find((r) => r.country_code === countryCode) || data.results[0];
+  const { name: cityName, country, admin1, latitude, longitude } = match;
   return { name: cityName, country: country || admin1 || "", latitude, longitude };
 }
 
@@ -145,9 +153,13 @@ async function loadWeather(placeOrCity) {
   setLoading(true);
 
   try {
-    const place = typeof placeOrCity === "string"
-      ? await findCity(placeOrCity, signal)
-      : placeOrCity;
+    let place = placeOrCity;
+    if (typeof placeOrCity === "string") {
+      place = await findCity(placeOrCity, signal);
+    } else if (placeOrCity.latitude === undefined) {
+      // Suggestion from the local list: name and country only
+      place = await findCity(placeOrCity.name, signal, placeOrCity.countryCode);
+    }
 
     const data = await getWeather(place, signal);
 
@@ -294,9 +306,293 @@ function getLastSearch() {
   }
 }
 
+// ---------- City suggestions (autocomplete) ----------
+// The geocoding API returns nothing for a single letter, so the first letter
+// is matched against this list of large cities ("Name|country code").
+// From 2 letters, the API is used to search every city in the world.
+const POPULAR_CITIES = [
+  "Algiers|DZ", "Annaba|DZ", "Amsterdam|NL", "Athens|GR", "Abu Dhabi|AE", "Accra|GH",
+  "Addis Ababa|ET", "Ankara|TR", "Auckland|NZ", "Atlanta|US",
+  "Batna|DZ", "Béjaïa|DZ", "Biskra|DZ", "Blida|DZ", "Barcelona|ES", "Berlin|DE",
+  "Beijing|CN", "Bangkok|TH", "Brussels|BE", "Buenos Aires|AR", "Budapest|HU", "Beirut|LB",
+  "Constantine|DZ", "Cairo|EG", "Casablanca|MA", "Cape Town|ZA", "Chicago|US", "Copenhagen|DK",
+  "Djelfa|DZ", "Dubai|AE", "Dublin|IE", "Dakar|SN", "Delhi|IN", "Doha|QA", "Dallas|US",
+  "El Oued|DZ", "Edinburgh|GB", "Essen|DE",
+  "Frankfurt|DE", "Florence|IT", "Fez|MA",
+  "Ghardaïa|DZ", "Geneva|CH", "Glasgow|GB", "Guangzhou|CN",
+  "Hamburg|DE", "Helsinki|FI", "Hong Kong|HK", "Houston|US", "Havana|CU", "Hanoi|VN",
+  "Istanbul|TR", "Islamabad|PK",
+  "Jijel|DZ", "Jakarta|ID", "Jeddah|SA", "Johannesburg|ZA",
+  "Kyiv|UA", "Kuala Lumpur|MY", "Kinshasa|CD", "Karachi|PK", "Khartoum|SD",
+  "London|GB", "Lisbon|PT", "Los Angeles|US", "Lyon|FR", "Lagos|NG", "Lima|PE",
+  "Mostaganem|DZ", "Madrid|ES", "Marseille|FR", "Milan|IT", "Moscow|RU", "Montreal|CA",
+  "Mumbai|IN", "Munich|DE", "Marrakesh|MA", "Mexico City|MX", "Melbourne|AU", "Miami|US",
+  "New York|US", "Nairobi|KE", "Naples|IT", "Nice|FR", "Nouakchott|MR",
+  "Oran|DZ", "Ouargla|DZ", "Oslo|NO", "Osaka|JP", "Ottawa|CA",
+  "Paris|FR", "Prague|CZ", "Porto|PT", "Philadelphia|US",
+  "Quebec|CA", "Quito|EC",
+  "Rome|IT", "Rabat|MA", "Riyadh|SA", "Rio de Janeiro|BR", "Rotterdam|NL",
+  "Sétif|DZ", "Skikda|DZ", "Sydney|AU", "Seoul|KR", "Singapore|SG", "Stockholm|SE",
+  "Shanghai|CN", "São Paulo|BR", "San Francisco|US", "Seville|ES", "Sfax|TN",
+  "Tlemcen|DZ", "Tizi Ouzou|DZ", "Tamanrasset|DZ", "Tokyo|JP", "Tunis|TN", "Toronto|CA",
+  "Tripoli|LY", "Tehran|IR", "Tangier|MA", "Toulouse|FR",
+  "Utrecht|NL",
+  "Vienna|AT", "Venice|IT", "Vancouver|CA", "Valencia|ES",
+  "Warsaw|PL", "Washington|US", "Wellington|NZ",
+  "Xi'an|CN",
+  "Yaoundé|CM",
+  "Zurich|CH", "Zagreb|HR",
+];
+
+const MAX_SUGGESTIONS = 8;
+const SUGGEST_DELAY = 200; // ms to wait after the last key before calling the API
+
+const suggestionsEl = document.getElementById("suggestions");
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+const LOCAL_CITIES = POPULAR_CITIES.map((entry) => {
+  const [name, countryCode] = entry.split("|");
+  return { name, countryCode, country: regionNames.of(countryCode), region: "" };
+}).sort((a, b) => a.name.localeCompare(b.name));
+
+const suggestionCache = new Map(); // query -> results, avoids calling the API twice
+let suggestions = [];
+let activeIndex = -1;
+let suggestTimer = null;
+let suggestRequest = null;
+
+// "Sétif" -> "setif", so that typing without accents still matches
+function normalize(text) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
+function getLocalSuggestions(query) {
+  const q = normalize(query);
+  return LOCAL_CITIES.filter((city) => normalize(city.name).startsWith(q));
+}
+
+async function getApiSuggestions(query, signal) {
+  const key = normalize(query);
+  if (suggestionCache.has(key)) return suggestionCache.get(key);
+
+  const params = new URLSearchParams({ name: query, count: 20, language: "en", format: "json" });
+  const data = await fetchJson(`${GEOCODING_URL}?${params}`, signal);
+
+  // The API also returns approximate matches: only keep names starting with the query
+  const results = (data.results || [])
+    .filter((r) => normalize(r.name).startsWith(key))
+    .map((r) => ({
+      name: r.name,
+      region: r.admin1 || "",
+      country: r.country || "",
+      countryCode: r.country_code || "",
+      latitude: r.latitude,
+      longitude: r.longitude,
+    }));
+
+  suggestionCache.set(key, results);
+  return results;
+}
+
+// API results first, then the local cities that are not already in the list
+function mergeSuggestions(fromApi, local) {
+  const seen = new Set();
+  return [...fromApi, ...local]
+    .filter((city) => {
+      const id = `${normalize(city.name)}|${city.countryCode}|${normalize(city.region)}`;
+      const localId = `${normalize(city.name)}|${city.countryCode}`;
+      if (seen.has(id) || (!city.region && seen.has(localId))) return false;
+      seen.add(id);
+      seen.add(localId);
+      return true;
+    })
+    .slice(0, MAX_SUGGESTIONS);
+}
+
+function onCityInput() {
+  const query = cityInput.value.trim();
+
+  clearTimeout(suggestTimer);
+  if (suggestRequest) suggestRequest.abort();
+
+  if (!query) {
+    closeSuggestions();
+    return;
+  }
+
+  // Instant answer from the local list, then the API refines it
+  renderSuggestions(getLocalSuggestions(query).slice(0, MAX_SUGGESTIONS), query);
+
+  if (query.length >= 2) {
+    suggestTimer = setTimeout(() => fetchSuggestions(query), SUGGEST_DELAY);
+  }
+}
+
+async function fetchSuggestions(query) {
+  suggestRequest = new AbortController();
+
+  try {
+    const fromApi = await getApiSuggestions(query, suggestRequest.signal);
+
+    // The user may have typed more letters while waiting for the answer
+    if (cityInput.value.trim() !== query) return;
+    renderSuggestions(mergeSuggestions(fromApi, getLocalSuggestions(query)), query);
+  } catch (error) {
+    // AbortError: replaced by a newer search. Other errors: keep the local suggestions
+    if (error.name !== "AbortError") console.warn("Suggestions unavailable:", error.message);
+  }
+}
+
+function renderSuggestions(list, query) {
+  suggestions = list;
+  activeIndex = -1;
+  cityInput.removeAttribute("aria-activedescendant");
+
+  if (list.length === 0) {
+    if (query.length < 3) {
+      closeSuggestions();
+      return;
+    }
+    const empty = document.createElement("li");
+    empty.className = "suggestion-empty";
+    empty.textContent = "No matching city";
+    suggestionsEl.replaceChildren(empty);
+    openSuggestions();
+    return;
+  }
+
+  const items = list.map((city, index) => {
+    const li = document.createElement("li");
+    li.className = "suggestion";
+    li.id = `suggestion-${index}`;
+    li.setAttribute("role", "option");
+    li.setAttribute("aria-selected", "false");
+
+    const flag = document.createElement("img");
+    flag.className = "suggestion-flag";
+    flag.src = `https://flagcdn.com/w40/${city.countryCode.toLowerCase()}.png`;
+    flag.alt = "";
+    flag.width = 20;
+    flag.height = 15;
+    flag.loading = "lazy";
+    flag.onerror = () => flag.remove();
+
+    // The letters already typed are shown in bold
+    const name = document.createElement("span");
+    name.className = "suggestion-name";
+    const typed = document.createElement("strong");
+    typed.textContent = city.name.slice(0, query.length);
+    name.append(typed, city.name.slice(query.length));
+
+    const meta = document.createElement("span");
+    meta.className = "suggestion-meta";
+    meta.textContent = [city.region, city.country].filter(Boolean).join(", ");
+
+    const text = document.createElement("span");
+    text.className = "suggestion-text";
+    text.append(name, meta);
+
+    li.append(flag, text);
+
+    // mousedown instead of click: it runs before the input loses the focus
+    li.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      selectSuggestion(index);
+    });
+    li.addEventListener("mousemove", () => setActive(index));
+    return li;
+  });
+
+  suggestionsEl.replaceChildren(...items);
+  openSuggestions();
+}
+
+function setActive(index) {
+  const items = suggestionsEl.querySelectorAll(".suggestion");
+  if (items.length === 0) return;
+
+  activeIndex = (index + items.length) % items.length; // loops from last to first
+  items.forEach((item, i) => {
+    const isActive = i === activeIndex;
+    item.classList.toggle("active", isActive);
+    item.setAttribute("aria-selected", isActive);
+  });
+
+  items[activeIndex].scrollIntoView({ block: "nearest" });
+  cityInput.setAttribute("aria-activedescendant", items[activeIndex].id);
+}
+
+function selectSuggestion(index) {
+  const city = suggestions[index];
+  if (!city) return;
+
+  cityInput.value = city.name;
+  closeSuggestions();
+
+  // API suggestions already have coordinates: no need to search the city again
+  loadWeather(
+    city.latitude !== undefined
+      ? { name: city.name, country: city.country, latitude: city.latitude, longitude: city.longitude }
+      : { name: city.name, countryCode: city.countryCode }
+  );
+}
+
+function openSuggestions() {
+  suggestionsEl.classList.remove("hidden");
+  cityInput.setAttribute("aria-expanded", "true");
+}
+
+function closeSuggestions() {
+  clearTimeout(suggestTimer);
+  suggestionsEl.classList.add("hidden");
+  cityInput.setAttribute("aria-expanded", "false");
+  cityInput.removeAttribute("aria-activedescendant");
+  activeIndex = -1;
+}
+
+function isSuggestionsOpen() {
+  return !suggestionsEl.classList.contains("hidden");
+}
+
+cityInput.addEventListener("input", onCityInput);
+
+cityInput.addEventListener("focus", () => {
+  if (cityInput.value.trim()) onCityInput();
+});
+
+cityInput.addEventListener("blur", closeSuggestions);
+
+cityInput.addEventListener("keydown", (event) => {
+  if (!isSuggestionsOpen()) {
+    if (event.key === "ArrowDown" && cityInput.value.trim()) onCityInput();
+    return;
+  }
+
+  switch (event.key) {
+    case "ArrowDown":
+      event.preventDefault();
+      setActive(activeIndex + 1);
+      break;
+    case "ArrowUp":
+      event.preventDefault();
+      setActive(activeIndex - 1);
+      break;
+    case "Enter":
+      if (activeIndex >= 0) {
+        event.preventDefault();
+        selectSuggestion(activeIndex);
+      }
+      break;
+    case "Escape":
+      closeSuggestions();
+      break;
+  }
+});
+
 // ---------- Events ----------
 form.addEventListener("submit", (event) => {
   event.preventDefault();
+  closeSuggestions();
   const city = cityInput.value.trim();
 
   if (city.length < 2) {
@@ -308,6 +604,7 @@ form.addEventListener("submit", (event) => {
 
 quickCities.forEach((chip) => {
   chip.addEventListener("click", () => {
+    closeSuggestions();
     cityInput.value = chip.dataset.city;
     loadWeather(chip.dataset.city);
   });

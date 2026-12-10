@@ -8,7 +8,7 @@ GOMYCODE checkpoint: System Design, Network Requests in JavaScript.
 
 ## Features
 
-- Search by city name, or one click on a suggested city
+- Search by city name with live suggestions from the first letter, or one click on a quick city
 - Current weather: temperature, description, feels like, humidity, wind, min/max of the day, local time of the city
 - 5-day forecast
 - Weather of your current position (browser geolocation)
@@ -39,6 +39,20 @@ The API returns a numeric weather code (WMO standard). `script.js` maps each cod
 - An `AbortController` cancels the previous request when the user searches again before it ends, so an old answer can never replace a newer one
 - Search and location buttons are disabled while a request is running
 - User data (city names) is inserted with `textContent`, never with `innerHTML`
+
+## City suggestions
+
+Suggestions appear as soon as the first letter is typed and are filtered with every new letter. Only cities whose name **starts** with the typed letters are shown.
+
+- The geocoding API returns nothing for a single letter, so the first letter is matched against a built-in list of about 130 large cities (including the main Algerian cities)
+- From 2 letters, the [Open-Meteo geocoding API](https://open-meteo.com/en/docs/geocoding-api) searches every city in the world; the local list gives an instant answer while the API responds
+- The API is only called 200 ms after the last key (debounce), the previous request is cancelled with an `AbortController`, and every answer is cached in a `Map`
+- Accents are ignored: typing `setif` finds Sétif
+- Each suggestion shows the flag, the region and the country, so cities with the same name can be told apart (Paris, France and Paris, Texas)
+- Keyboard: arrows to move, Enter to choose, Escape to close; mouse and touch also work
+- Accessible combobox pattern (`role="combobox"`, `role="listbox"`, `aria-activedescendant`)
+
+Flags come from [flagcdn.com](https://flagcdn.com).
 
 ## Background photos
 

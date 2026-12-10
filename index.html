@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=1.1">
+  <link rel="stylesheet" href="styles.css?v=1.2">
 </head>
 <body class="theme-default">
   <div class="backdrop" aria-hidden="true">
@@ -27,8 +27,12 @@
     </header>
 
     <form id="search-form" class="search" autocomplete="off">
-      <label for="city-input" class="visually-hidden">City name</label>
-      <input id="city-input" class="search-input" type="text" placeholder="Search a city, e.g. Algiers" required>
+      <div class="search-field">
+        <label for="city-input" class="visually-hidden">City name</label>
+        <input id="city-input" class="search-input" type="text" placeholder="Search a city, e.g. Algiers"
+          required role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="suggestions">
+        <ul id="suggestions" class="suggestions hidden" role="listbox" aria-label="City suggestions"></ul>
+      </div>
       <button type="submit" class="search-btn">Search</button>
       <button type="button" id="location-btn" class="location-btn" title="Use my location" aria-label="Use my location">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -89,6 +93,6 @@
     </footer>
   </main>
 
-  <script src="script.js?v=1.1"></script>
+  <script src="script.js?v=1.2"></script>
 </body>
 </html>
