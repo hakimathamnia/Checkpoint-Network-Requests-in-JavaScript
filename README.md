@@ -13,7 +13,7 @@ GOMYCODE checkpoint: System Design, Network Requests in JavaScript.
 - 5-day forecast
 - Weather of your current position (browser geolocation)
 - °C / °F switch
-- Background color that changes with the weather (clear, cloudy, rain, snow, storm, night)
+- Background photo that changes with the weather (clear, cloudy, fog, rain, snow, storm, night), with a cross-fade between two photos
 - Loading indicator and clear error messages (unknown city, no connection, API error)
 - The last searched city is remembered with `localStorage`
 - Responsive layout (media queries for small screens)
@@ -40,6 +40,26 @@ The API returns a numeric weather code (WMO standard). `script.js` maps each cod
 - Search and location buttons are disabled while a request is running
 - User data (city names) is inserted with `textContent`, never with `innerHTML`
 
+## Background photos
+
+Each weather code is mapped to a theme, and each theme has its own photo. The photos are loaded from the Unsplash CDN, which serves them at the size of the screen (1080 px wide on mobile, 1920 px on desktop).
+
+- The new photo is preloaded with `new Image()` and only shown once it is fully loaded, then two layers cross-fade so there is no blank flash
+- A dark overlay keeps the text readable on light photos (snow, clear sky)
+- If a photo cannot be loaded, the gradient of the theme stays as a fallback
+
+| Theme | Weather | Photo |
+|-------|---------|-------|
+| clear | clear sky, mainly clear, partly cloudy | [mosi knife](https://unsplash.com/photos/-PVgDgKXgZA) |
+| cloudy | overcast | [engin akyurt](https://unsplash.com/photos/jYjuUXgi2NU) |
+| fog | fog | [Inggrid Koe](https://unsplash.com/photos/kbKEuU-YEIw) |
+| rain | drizzle, rain, showers | [C. G.](https://unsplash.com/photos/JgDUVGAXsso) |
+| snow | snow, snow showers | [Nils Rasmusson](https://unsplash.com/photos/NXNU0vvMwXo) |
+| storm | thunderstorm, violent showers | [Felix Mittermeier](https://unsplash.com/photos/L4-16dmZ-1c) |
+| night | clear or partly cloudy at night | [Nathan Anderson](https://unsplash.com/photos/L95xDkSSuWw) |
+
+Photos used under the [Unsplash License](https://unsplash.com/license).
+
 ## Run locally
 
 No installation or build step:
@@ -59,7 +79,7 @@ npx serve .
 
 ```
 index.html    page structure
-styles.css    styles, weather themes, media queries
+styles.css    styles, weather themes, background layers, media queries
 script.js     API calls, data parsing and DOM updates
 ```
 

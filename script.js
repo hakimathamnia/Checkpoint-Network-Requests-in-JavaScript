@@ -14,6 +14,7 @@ const statusEl = document.getElementById("status");
 const weatherEl = document.getElementById("weather");
 const unitButtons = document.querySelectorAll(".unit-btn");
 const quickCities = document.querySelectorAll(".chip");
+const bgLayers = document.querySelectorAll(".bg-layer");
 
 const ui = {
   city: document.getElementById("city-name"),
@@ -34,16 +35,30 @@ const ui = {
 let unit = "celsius";
 let lastPlace = null; // { name, country, latitude, longitude }
 let currentRequest = null; // AbortController of the request in progress
+let currentTheme = null;
+let activeLayer = 0; // index of the visible background layer
+
+// ---------- Background photos (Unsplash, credits in README) ----------
+// Loaded from the Unsplash CDN, which resizes them to the screen width
+const BACKGROUNDS = {
+  clear: "photo-1541119638723-c51cbe2262aa",
+  cloudy: "photo-1769411972457-e89bb3350ac6",
+  fog: "photo-1486707471592-8e7eb7e36f78",
+  rain: "photo-1511634829096-045a111727eb",
+  snow: "photo-1488164841856-b181b52ceb38",
+  storm: "photo-1537210249814-b9a10a161ae4",
+  night: "photo-1488866022504-f2584929ca5f",
+};
 
 // ---------- Weather codes (WMO) ----------
 // https://open-meteo.com/en/docs -> "WMO Weather interpretation codes"
 const WEATHER_CODES = {
   0: { label: "Clear sky", icon: "☀️", theme: "clear" },
   1: { label: "Mainly clear", icon: "🌤️", theme: "clear" },
-  2: { label: "Partly cloudy", icon: "⛅", theme: "cloudy" },
+  2: { label: "Partly cloudy", icon: "⛅", theme: "clear" },
   3: { label: "Overcast", icon: "☁️", theme: "cloudy" },
-  45: { label: "Fog", icon: "🌫️", theme: "cloudy" },
-  48: { label: "Rime fog", icon: "🌫️", theme: "cloudy" },
+  45: { label: "Fog", icon: "🌫️", theme: "fog" },
+  48: { label: "Rime fog", icon: "🌫️", theme: "fog" },
   51: { label: "Light drizzle", icon: "🌦️", theme: "rain" },
   53: { label: "Drizzle", icon: "🌦️", theme: "rain" },
   55: { label: "Dense drizzle", icon: "🌧️", theme: "rain" },
@@ -73,9 +88,9 @@ function getWeatherInfo(code, isDay = true) {
 
   if (isDay) return info;
 
-  // At night: no sun in the icons, and a dark background for a clear sky
+  // At night: no sun in the icons, and the night background for a clear sky
   if (code === 0 || code === 1) return { ...info, icon: "🌙", theme: "night" };
-  if (info.icon === "⛅") return { ...info, icon: "☁️" };
+  if (info.icon === "⛅") return { ...info, icon: "☁️", theme: "night" };
   if (info.icon === "🌦️") return { ...info, icon: "🌧️" };
   return info;
 }
@@ -201,7 +216,39 @@ function renderForecast(daily) {
 }
 
 function setTheme(theme) {
+  if (theme === currentTheme) return;
+  currentTheme = theme;
+
+  // The gradient stays as a fallback while the photo loads (or if it fails)
   document.body.className = `theme-${theme}`;
+  setBackground(theme);
+}
+
+function getBackgroundUrl(theme) {
+  const width = window.innerWidth <= 768 ? 1080 : 1920;
+  return `https://images.unsplash.com/${BACKGROUNDS[theme]}?auto=format&fit=crop&w=${width}&q=75`;
+}
+
+// Two layers are used to cross-fade from the old photo to the new one
+function setBackground(theme) {
+  const url = getBackgroundUrl(theme);
+  const img = new Image();
+
+  img.onload = () => {
+    if (theme !== currentTheme) return; // the theme changed while loading
+
+    const next = bgLayers[1 - activeLayer];
+    next.style.backgroundImage = `url("${url}")`;
+    next.classList.add("visible");
+    bgLayers[activeLayer].classList.remove("visible");
+    activeLayer = 1 - activeLayer;
+  };
+  img.onerror = () => {
+    // Hide the photos and keep the gradient of the theme
+    bgLayers.forEach((layer) => layer.classList.remove("visible"));
+  };
+
+  img.src = url;
 }
 
 function setStatus(message, type = "") {

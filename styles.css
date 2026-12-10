@@ -18,6 +18,7 @@
 .theme-rain    { --bg-start: #4e6a85; --bg-end: #1f2f40; }
 .theme-snow    { --bg-start: #8fa9c4; --bg-end: #4b6583; }
 .theme-storm   { --bg-start: #3a3f58; --bg-end: #12131c; }
+.theme-fog     { --bg-start: #9aa5ad; --bg-end: #56616b; }
 .theme-night   { --bg-start: #232b4a; --bg-end: #0b0f1f; }
 
 /* ---------- Base ---------- */
@@ -63,6 +64,37 @@ button {
 
 .hidden {
   display: none !important;
+}
+
+/* ---------- Background photo ---------- */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+
+.bg-layer {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transform: scale(1.04);
+  transition: opacity 1s ease, transform 6s ease-out;
+}
+
+.bg-layer.visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Dark overlay so the white text stays readable on any photo */
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.5));
 }
 
 /* ---------- Layout ---------- */
