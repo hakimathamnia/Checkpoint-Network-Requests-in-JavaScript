@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Weather app: current weather and 5-day forecast for any city">
+  <title>Weather App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="theme-default">
+  <main class="app">
+    <header class="app-header">
+      <h1 class="app-title">Weather App</h1>
+
+      <div class="unit-toggle" role="group" aria-label="Temperature unit">
+        <button type="button" class="unit-btn active" data-unit="celsius" aria-pressed="true">°C</button>
+        <button type="button" class="unit-btn" data-unit="fahrenheit" aria-pressed="false">°F</button>
+      </div>
+    </header>
+
+    <form id="search-form" class="search" autocomplete="off">
+      <label for="city-input" class="visually-hidden">City name</label>
+      <input id="city-input" class="search-input" type="text" placeholder="Search a city, e.g. Algiers" required>
+      <button type="submit" class="search-btn">Search</button>
+      <button type="button" id="location-btn" class="location-btn" title="Use my location" aria-label="Use my location">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+          <path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm9 3h-2.07A7 7 0 0 0 13 5.07V3h-2v2.07A7 7 0 0 0 5.07 11H3v2h2.07A7 7 0 0 0 11 18.93V21h2v-2.07A7 7 0 0 0 18.93 13H21v-2Zm-9 6a5 5 0 1 1 0-10 5 5 0 0 1 0 10Z"/>
+        </svg>
+      </button>
+    </form>
+
+    <div class="quick-cities" aria-label="Quick search">
+      <button type="button" class="chip" data-city="Algiers">Algiers</button>
+      <button type="button" class="chip" data-city="Paris">Paris</button>
+      <button type="button" class="chip" data-city="London">London</button>
+      <button type="button" class="chip" data-city="New York">New York</button>
+      <button type="button" class="chip" data-city="Tokyo">Tokyo</button>
+    </div>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+
+    <section id="weather" class="weather hidden" aria-live="polite">
+      <div class="current">
+        <div class="current-main">
+          <p class="location">
+            <span id="city-name"></span>
+            <span id="country" class="country"></span>
+          </p>
+          <p id="local-time" class="local-time"></p>
+          <p class="temperature"><span id="temperature"></span><span id="temp-unit" class="temp-unit"></span></p>
+          <p id="description" class="description"></p>
+        </div>
+        <div id="weather-icon" class="weather-icon" aria-hidden="true"></div>
+      </div>
+
+      <ul class="details">
+        <li class="detail">
+          <span class="detail-label">Feels like</span>
+          <span id="feels-like" class="detail-value"></span>
+        </li>
+        <li class="detail">
+          <span class="detail-label">Humidity</span>
+          <span id="humidity" class="detail-value"></span>
+        </li>
+        <li class="detail">
+          <span class="detail-label">Wind</span>
+          <span id="wind" class="detail-value"></span>
+        </li>
+        <li class="detail">
+          <span class="detail-label">Min / Max</span>
+          <span id="min-max" class="detail-value"></span>
+        </li>
+      </ul>
+
+      <h2 class="forecast-title">Next 5 days</h2>
+      <ul id="forecast" class="forecast"></ul>
+    </section>
+
+    <footer class="app-footer">
+      <p>Data from <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Built by Hakim Athamnia</p>
+    </footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
