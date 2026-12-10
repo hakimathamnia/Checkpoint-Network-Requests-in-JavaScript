@@ -71,10 +71,12 @@ const WEATHER_CODES = {
 function getWeatherInfo(code, isDay = true) {
   const info = WEATHER_CODES[code] || { label: "Unknown", icon: "🌡️", theme: "cloudy" };
 
-  // At night a clear sky shows a moon and a dark background
-  if (!isDay && (code === 0 || code === 1)) {
-    return { ...info, icon: "🌙", theme: "night" };
-  }
+  if (isDay) return info;
+
+  // At night: no sun in the icons, and a dark background for a clear sky
+  if (code === 0 || code === 1) return { ...info, icon: "🌙", theme: "night" };
+  if (info.icon === "⛅") return { ...info, icon: "☁️" };
+  if (info.icon === "🌦️") return { ...info, icon: "🌧️" };
   return info;
 }
 
@@ -153,9 +155,10 @@ async function loadWeather(placeOrCity) {
 
 // ---------- Rendering ----------
 function renderWeather(place, data) {
-  const { current, daily, current_units: units } = data;
+  const { current, daily } = data;
   const info = getWeatherInfo(current.weather_code, current.is_day === 1);
   const unitSymbol = unit === "celsius" ? "°C" : "°F";
+  const windUnit = unit === "celsius" ? "km/h" : "mph";
 
   ui.city.textContent = place.name;
   ui.country.textContent = place.country;
@@ -166,7 +169,7 @@ function renderWeather(place, data) {
   ui.icon.textContent = info.icon;
   ui.feelsLike.textContent = `${Math.round(current.apparent_temperature)}°`;
   ui.humidity.textContent = `${current.relative_humidity_2m}%`;
-  ui.wind.textContent = `${Math.round(current.wind_speed_10m)} ${units.wind_speed_10m}`;
+  ui.wind.textContent = `${Math.round(current.wind_speed_10m)} ${windUnit}`;
   ui.minMax.textContent = `${Math.round(daily.temperature_2m_min[0])}° / ${Math.round(daily.temperature_2m_max[0])}°`;
 
   renderForecast(daily);
