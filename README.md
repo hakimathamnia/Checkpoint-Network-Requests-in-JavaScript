@@ -1,0 +1,68 @@
+# Weather App
+
+A responsive weather app built with HTML, CSS and vanilla JavaScript. Search any city to see the current weather and the forecast for the next 5 days.
+
+**Live demo:** https://hakimathamnia.github.io/Checkpoint-Network-Requests-in-JavaScript/
+
+GOMYCODE checkpoint: System Design, Network Requests in JavaScript.
+
+## Features
+
+- Search by city name, or one click on a suggested city
+- Current weather: temperature, description, feels like, humidity, wind, min/max of the day, local time of the city
+- 5-day forecast
+- Weather of your current position (browser geolocation)
+- °C / °F switch
+- Background color that changes with the weather (clear, cloudy, rain, snow, storm, night)
+- Loading indicator and clear error messages (unknown city, no connection, API error)
+- The last searched city is remembered with `localStorage`
+- Responsive layout (media queries for small screens)
+
+## API
+
+The app uses [Open-Meteo](https://open-meteo.com/), a free weather API that does **not require an API key**. Since the code is in a public repository and runs in the browser, any key would be visible to everyone; with Open-Meteo there is no secret to protect.
+
+Two endpoints are called with `fetch()`:
+
+1. **Geocoding**: converts the city name into coordinates
+   `https://geocoding-api.open-meteo.com/v1/search?name=Algiers&count=1`
+2. **Forecast**: returns the current weather and the daily forecast for those coordinates
+   `https://api.open-meteo.com/v1/forecast?latitude=36.73&longitude=3.08&current=...&daily=...`
+
+The API returns a numeric weather code (WMO standard). `script.js` maps each code to a label, an icon and a background theme.
+
+## How the requests are handled
+
+- `async/await` with `try/catch` around every call
+- `response.ok` is checked, because `fetch()` only rejects on network errors, not on HTTP errors like 404 or 500
+- A `TypeError` from `fetch()` means the network is unreachable: a specific message is shown
+- An `AbortController` cancels the previous request when the user searches again before it ends, so an old answer can never replace a newer one
+- Search and location buttons are disabled while a request is running
+- User data (city names) is inserted with `textContent`, never with `innerHTML`
+
+## Run locally
+
+No installation or build step:
+
+```bash
+git clone https://github.com/hakimathamnia/Checkpoint-Network-Requests-in-JavaScript.git
+cd Checkpoint-Network-Requests-in-JavaScript
+```
+
+Then open `index.html` in a browser. Geolocation only works on `https` or `localhost`; to use it locally, start a small server, for example with the VS Code Live Server extension or:
+
+```bash
+npx serve .
+```
+
+## Project structure
+
+```
+index.html    page structure
+styles.css    styles, weather themes, media queries
+script.js     API calls, data parsing and DOM updates
+```
+
+## Author
+
+Hakim Athamnia, [github.com/hakimathamnia](https://github.com/hakimathamnia)
