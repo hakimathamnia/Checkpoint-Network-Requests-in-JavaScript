@@ -467,6 +467,7 @@ function renderSuggestions(list, query) {
     li.id = `suggestion-${index}`;
     li.setAttribute("role", "option");
     li.setAttribute("aria-selected", "false");
+    li.setAttribute("aria-label", [city.name, city.region, city.country].filter(Boolean).join(", "));
 
     const flag = document.createElement("img");
     flag.className = "suggestion-flag";
